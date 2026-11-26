@@ -104,6 +104,47 @@ describe('tokenize', () => {
     const depths = tokenize('(a(b)c)').tokens.map((t) => t.depth);
     expect(depths).toEqual([0, 1, 1, 2, 1, 1, 0]);
   });
+
+  it('reads \\c without a letter as the engine does (no u flag)', () => {
+    // Outside a set the backslash stands for itself and "c" is a plain character.
+    expect(new RegExp(String.raw`\c1`).exec(String.raw`a\c1`)?.[0]).toBe(String.raw`\c1`);
+    expect(kinds(String.raw`\c1`)).toEqual(['escape:\\', 'literal:c1']);
+    expect(describe1(String.raw`\c1`)[0]).toBe(String.raw`Match a backslash (\c without a letter stands for a plain backslash)`);
+    // Inside a set, \c with a digit or _ is a control character.
+    expect(new RegExp(String.raw`[\c1]`).test('\u0011')).toBe(true);
+    expect(describe1(String.raw`[\c1]`)).toEqual(['One character: the control character U+0011']);
+    expect(describe1(String.raw`\cJ`)).toEqual(['Match the control character Ctrl+J']);
+  });
+});
+
+describe('tokenize: sets with the v flag', () => {
+  it('reads -- as subtraction, never as a range', () => {
+    const pattern = String.raw`[\w--\d]`;
+    expect(new RegExp(pattern, 'v').test('5')).toBe(false);
+    expect(describe1(pattern, 'v')).toEqual(['One character from: a word character (letter, digit or underscore) minus a digit (0–9)']);
+    expect(describe1(String.raw`[\p{L}--[a-z]]`, 'v')).toEqual([
+      'One character from: a character with the Unicode property “L” minus (one of “a” to “z”)',
+    ]);
+    expect(kinds(String.raw`[\p{L}--[a-z]]x`, 'v')).toEqual([String.raw`set:[\p{L}--[a-z]]`, 'literal:x']);
+  });
+
+  it('reads && as intersection', () => {
+    expect(describe1(String.raw`[\p{L}&&\p{Lu}]`, 'v')).toEqual([
+      'One character from: a character with the Unicode property “L” intersected with a character with the Unicode property “Lu”',
+    ]);
+  });
+
+  it('still reads ranges and plain lists, and keeps - a literal without v', () => {
+    expect(describe1('[a-z--[aeiou]]', 'v')).toEqual(['One character from: “a” to “z” minus (one of “a”, “e”, “i”, “o”, “u”)']);
+    expect(new RegExp('[!--]').test(',')).toBe(true);
+    expect(describe1('[!--]')).toEqual(['One character: “!” to “-”']);
+  });
+
+  it('reads \\q{…} as strings', () => {
+    expect(new RegExp(String.raw`[\q{ab|cd}x]`, 'v').exec('cd')?.[0]).toBe('cd');
+    expect(describe1(String.raw`[\q{ab|cd}x]`, 'v')).toEqual(['One character from: one of the strings “ab”, “cd”, “x”']);
+    expect(describe1(String.raw`[\q{abc}]`, 'v')).toEqual(['One character: the string “abc”']);
+  });
 });
 
 describe('tokenize: parts it cannot read', () => {

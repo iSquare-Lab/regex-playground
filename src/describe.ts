@@ -44,6 +44,31 @@ function times(n: number): string {
   return n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
 }
 
+const INTERSECTION = 'intersected with';
+const SUBTRACTION = 'minus';
+const OPERATORS = new Set([INTERSECTION, SUBTRACTION]);
+
+/**
+ * Lists set items. Items combined with -- or && (v flag) are kept in order with the operator between them; plain
+ * lists drop repeats and are shortened when long.
+ */
+function setList(items: readonly string[]): { list: string; count: number } {
+  if (items.some((item) => OPERATORS.has(item))) {
+    let list = '';
+    items.forEach((item, k) => {
+      const joiner = k === 0 ? '' : OPERATORS.has(item) || OPERATORS.has(items[k - 1]) ? ' ' : ', ';
+      list += joiner + item;
+    });
+    return { list, count: items.length };
+  }
+  const unique = [...new Set(items)];
+  const list =
+    unique.length > SET_ITEMS_LISTED
+      ? `${unique.slice(0, SET_ITEMS_LISTED).join(', ')} and ${unique.length - SET_ITEMS_LISTED} more`
+      : unique.join(', ');
+  return { list, count: unique.length };
+}
+
 /** Phrases for escapes and set items. */
 export const phrase = {
   trailingBackslash: 'a trailing backslash (incomplete escape)',
@@ -51,13 +76,21 @@ export const phrase = {
   wordBoundary: 'a word boundary',
   notWordBoundary: 'a position that is not a word boundary',
   nul: 'the NUL character',
-  nestedSet: 'a nested set',
-  intersection: 'intersected with',
-  subtraction: 'minus',
+  intersection: INTERSECTION,
+  subtraction: SUBTRACTION,
   hex: (ch: string, hex: string): string => `${describeChar(ch)} (hex ${hex.toUpperCase()})`,
   codePoint: (ch: string, hex: string): string => `${describeChar(ch)} (code point U+${hex.toUpperCase()})`,
   codeUnit: (ch: string, hex: string): string => `${describeChar(ch)} (U+${hex.toUpperCase()})`,
   control: (letter: string): string => `the control character Ctrl+${letter.toUpperCase()}`,
+  controlCode: (code: number): string => describeChar(String.fromCharCode(code)),
+  lonelyBackslash: 'a backslash (\\c without a letter stands for a plain backslash)',
+  strings: (list: readonly string[]): string =>
+    list.length === 1 ? `the string “${list[0]}”` : `one of the strings ${list.map((t) => `“${t}”`).join(', ')}`,
+  /** A set nested in another (v flag). */
+  set(items: readonly string[], negated: boolean): string {
+    if (items.length === 0) return negated ? '(any character)' : '(nothing)';
+    return `(${negated ? 'anything except' : 'one of'} ${setList(items).list})`;
+  },
   property(negated: boolean, body: string): string {
     const [name, value] = body.split('=');
     const what = value ? `${name.replace(/_/g, ' ')} “${value.replace(/_/g, ' ')}”` : `“${body.replace(/_/g, ' ')}”`;
@@ -103,14 +136,10 @@ export const describe = {
     return `Repeat the previous item ${range}${greed}`;
   },
   set(items: readonly string[], negated: boolean): string {
-    const unique = [...new Set(items)];
-    if (unique.length === 0) return negated ? 'Any single character (an empty negated set)' : 'Nothing (an empty set never matches)';
-    const list =
-      unique.length > SET_ITEMS_LISTED
-        ? `${unique.slice(0, SET_ITEMS_LISTED).join(', ')} and ${unique.length - SET_ITEMS_LISTED} more`
-        : unique.join(', ');
+    if (items.length === 0) return negated ? 'Any single character (an empty negated set)' : 'Nothing (an empty set never matches)';
+    const { list, count } = setList(items);
     if (negated) return `Any one character except ${list}`;
-    return unique.length === 1 ? `One character: ${list}` : `One character from: ${list}`;
+    return count === 1 ? `One character: ${list}` : `One character from: ${list}`;
   },
 };
 
