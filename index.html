@@ -11,13 +11,13 @@
     <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0e1117" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   </head>
   <body>
     <a class="skip-link" href="#pattern">Skip to the pattern</a>
     <header class="topbar">
       <div class="brand">
-        <span class="brand-mark" id="brand-mark"></span>
+        <img class="brand-mark" src="/icon.svg" alt="" width="28" height="28" />
         <span class="brand-name">Regex Playground</span>
       </div>
       <div class="top-actions">
@@ -40,16 +40,18 @@
             <span class="delim" aria-hidden="true">/</span>
             <div class="pattern-field">
               <div class="pattern-backdrop mono" id="pattern-backdrop" aria-hidden="true"></div>
-              <input
+              <!-- A one-line pattern that wraps instead of scrolling sideways; line breaks are never accepted. -->
+              <textarea
                 id="pattern"
                 class="pattern-input mono"
-                type="text"
+                rows="1"
                 spellcheck="false"
                 autocomplete="off"
                 autocapitalize="off"
+                enterkeyhint="done"
                 placeholder="Type a pattern, for example \d+"
                 aria-describedby="pattern-error"
-              />
+              ></textarea>
             </div>
             <span class="delim" aria-hidden="true">/</span>
             <span class="flags-text mono" id="flags-text" aria-hidden="true"></span>
@@ -65,7 +67,15 @@
           </div>
           <div class="editor">
             <div class="editor-backdrop mono" id="highlights" aria-hidden="true"></div>
-            <textarea id="text" class="editor-input mono" spellcheck="false" autocomplete="off" autocapitalize="off" rows="9"></textarea>
+            <textarea
+              id="text"
+              class="editor-input mono"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+              rows="9"
+              placeholder="Paste text to test"
+            ></textarea>
           </div>
           <div class="legend" id="legend" aria-hidden="true"></div>
         </section>
@@ -85,7 +95,7 @@
       </div>
 
       <section class="card side" aria-label="Results">
-        <div class="tabs" role="tablist" aria-label="Results views">
+        <div class="tabs" role="tablist" id="tablist" aria-label="Results views">
           <button type="button" role="tab" class="tab" id="tab-matches" aria-controls="panel-matches" aria-selected="true">
             Matches <span class="tab-count" id="match-count">0</span>
           </button>
@@ -106,8 +116,15 @@
     </main>
 
     <footer class="footer">
-      <p>Matching runs in a background worker and stops after 1.5 seconds, so a runaway pattern cannot freeze the page.</p>
-      <p>Press <kbd>/</kbd> to edit the pattern. Made by Strux.</p>
+      <p>
+        Matching runs in a background worker and stops after <span id="timeout-seconds">1.5</span> seconds, so a runaway
+        pattern cannot freeze the page.
+      </p>
+      <p class="footer-links">
+        <span class="key-hint">Press <kbd>/</kbd> to edit the pattern</span>
+        <a href="https://github.com/iSquare-Lab/regex-playground">Source on GitHub</a>
+        <a href="./THIRD_PARTY_NOTICES.txt">Licences</a>
+      </p>
     </footer>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

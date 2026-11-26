@@ -1,16 +1,10 @@
 import { runMatch } from './matcher';
+import type { WorkerReply, WorkerRequest } from './worker-client';
 
-export interface MatchRequest {
-  id: number;
-  pattern: string;
-  flags: string;
-  text: string;
-  replacement: string | null;
-}
-
-// Runs user patterns off the main thread so a catastrophic pattern can be stopped by terminating the worker.
-self.addEventListener('message', (event: MessageEvent<MatchRequest>) => {
+// Runs user patterns off the main thread, so a catastrophic pattern can be stopped by terminating the worker.
+self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
   const { id, pattern, flags, text, replacement } = event.data;
-  const result = runMatch(pattern, flags, text, replacement);
-  self.postMessage({ id, result });
+  const reply: WorkerReply = { id, result: runMatch(pattern, flags, text, replacement) };
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a worker's postMessage has no target origin
+  self.postMessage(reply);
 });

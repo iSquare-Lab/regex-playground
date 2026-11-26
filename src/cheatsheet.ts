@@ -1,5 +1,7 @@
 export interface CheatSection {
   title: string;
+  /** Where a clicked item is inserted (default: the pattern). */
+  target?: 'pattern' | 'replacement';
   items: [token: string, meaning: string][];
 }
 
@@ -57,6 +59,7 @@ export const CHEAT_SHEET: CheatSection[] = [
   },
   {
     title: 'Replacement',
+    target: 'replacement',
     items: [
       ['$1', 'Text of group 1'],
       ['$<name>', 'Text of a named group'],
