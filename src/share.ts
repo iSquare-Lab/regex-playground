@@ -32,7 +32,8 @@ export function decodeShare(hash: string): ShareState | null {
     const data: unknown = JSON.parse(fromBase64Url(value));
     if (!Array.isArray(data) || data.length !== 4 || !data.every((v) => typeof v === 'string')) return null;
     const [pattern, flags, text, replacement] = data as string[];
-    if (!/^[dgimsuvy]*$/.test(flags)) return null;
+    // Only the flags the page has toggles for; `d` is added by the matcher and never part of a link.
+    if (!/^[gimsuvy]*$/.test(flags)) return null;
     return { pattern, flags, text, replacement };
   } catch {
     return null;

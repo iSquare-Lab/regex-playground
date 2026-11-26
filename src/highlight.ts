@@ -38,7 +38,7 @@ export function segmentText(text: string, matches: readonly MatchInfo[]): Segmen
       cuts.add(g.start);
       cuts.add(g.end);
     }
-    const points = [...cuts].sort((a, b) => a - b);
+    const points = [...cuts].toSorted((a, b) => a - b);
     for (let k = 0; k < points.length - 1; k += 1) {
       const a = points[k];
       const b = points[k + 1];
