@@ -203,7 +203,7 @@ code,
   left: 16px;
   top: -48px;
   z-index: 50;
-  padding: 8px 14px;
+  padding: 10px 14px;
   border-radius: 8px;
   background: var(--accent);
   color: var(--on-accent);
@@ -454,7 +454,7 @@ kbd {
   letter-spacing: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  word-break: break-all;
+  word-break: normal; /* wrap after | and - where it can, anywhere only when it must */
   font-variant-ligatures: none;
 }
 
@@ -1300,7 +1300,7 @@ kbd {
 
   .footer a {
     display: inline-block;
-    padding: 10px 0;
+    padding: 11px 0;
   }
 }
 
