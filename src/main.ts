@@ -3,6 +3,7 @@ import { FLAGS } from './cheatsheet';
 import { HASH_DELAY_MS, LONG_LINK, TIMEOUT_MS, UPDATE_DELAY_MS } from './config';
 import { icons } from './icons';
 import { compile, runMatch, type MatchError, type MatchResult } from './matcher';
+import { planMatch, sameRequest } from './plan';
 import { DEFAULT_PRESET, PRESETS } from './presets';
 import {
   TEXT,
@@ -30,7 +31,7 @@ import { initTabs } from './tabs';
 import { initTheme, type Theme } from './theme';
 import { copyText, toast } from './toast';
 import { tokenize, type GroupDef, type Tokenized } from './tokenize';
-import { MatchClient } from './worker-client';
+import { MatchClient, type MatchRequest } from './worker-client';
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const el = document.getElementById(id);
@@ -79,6 +80,8 @@ const state = {
   text: DEFAULT_PRESET.text,
   replacement: DEFAULT_PRESET.replacement,
 };
+
+const currentRequest = (): MatchRequest => ({ pattern: state.pattern, flags: state.flags, text: state.text, replacement: state.replacement });
 
 let tokenized: Tokenized = { tokens: [], groups: [] };
 /** The groups of the pattern whose result is on its way, so names always fit the result shown. */
@@ -149,7 +152,10 @@ const client = new MatchClient({
   runLocally: (r) => runMatch(r.pattern, r.flags, r.text, r.replacement),
   timeoutMs: TIMEOUT_MS,
   onStart: () => setStatus({ kind: 'running', text: 'Matching…' }),
-  onResult: showResult,
+  // An answer for an older state is dropped: the state changed since, and its own request follows the typing pause.
+  onResult: (result, request) => {
+    if (sameRequest(request, currentRequest())) showResult(result);
+  },
   onTimeout: () => {
     showMessage(timeoutHtml());
     setStatus({ kind: 'timeout', text: 'Stopped: too slow' });
@@ -168,28 +174,29 @@ let updateTimer = 0;
 
 function match(immediate: boolean): void {
   const compiled = compile(state.pattern, state.flags);
-  els.explainList.innerHTML = explainHtml(tokenized.tokens, !(compiled instanceof RegExp));
+  const compiles = compiled instanceof RegExp;
+  els.explainList.innerHTML = explainHtml(tokenized.tokens, !compiles);
   requestGroups = tokenized.groups;
-  if (state.pattern === '') {
-    // The empty pattern matches everywhere; an empty field means "nothing typed yet", not that.
-    client.cancel();
-    showMessage(null);
-    setStatus({ kind: 'none', text: TEXT.typePattern });
-    clearResults(matchesEmptyHtml());
-    return;
-  }
-  if (!(compiled instanceof RegExp)) {
-    client.cancel();
-    showResult(compiled);
-    return;
-  }
-  // The built-in examples are known to be fast: match them at once so the first paint is complete.
+  const request = currentRequest();
   const preset = PRESETS.find((p) => p.id === els.preset.value);
-  if (immediate && preset && preset.id !== 'backtracking') {
-    showResult(runMatch(state.pattern, state.flags, state.text, state.replacement));
-    return;
+  switch (planMatch(request, compiles, immediate, preset?.id ?? null)) {
+    case 'empty':
+      client.cancel();
+      showMessage(null);
+      setStatus({ kind: 'none', text: TEXT.typePattern });
+      clearResults(matchesEmptyHtml());
+      break;
+    case 'invalid':
+      client.cancel();
+      if (!compiles) showResult(compiled);
+      break;
+    case 'now':
+      client.runNow(request);
+      break;
+    case 'worker':
+      client.run(request);
+      break;
   }
-  client.run({ pattern: state.pattern, flags: state.flags, text: state.text, replacement: state.replacement });
 }
 
 function update(immediate = false): void {

@@ -33,6 +33,7 @@ function setup(options: { createWorker?: () => WorkerLike } = {}) {
   const workers: FakeWorker[] = [];
   const events: string[] = [];
   const results: (MatchResult | MatchError)[] = [];
+  const answered: string[] = [];
   const crashes: string[] = [];
   const runLocally = vi.fn((r: MatchRequest) => runMatch(r.pattern, r.flags, r.text, r.replacement));
   const client = new MatchClient({
@@ -46,9 +47,10 @@ function setup(options: { createWorker?: () => WorkerLike } = {}) {
     runLocally,
     timeoutMs: 1500,
     onStart: () => events.push('start'),
-    onResult: (r) => {
+    onResult: (r, req) => {
       events.push('result');
       results.push(r);
+      answered.push(req.pattern);
     },
     onTimeout: () => events.push('timeout'),
     onCrash: (m) => {
@@ -56,7 +58,7 @@ function setup(options: { createWorker?: () => WorkerLike } = {}) {
       crashes.push(m);
     },
   });
-  return { client, workers, events, results, crashes, runLocally };
+  return { client, workers, events, results, answered, crashes, runLocally };
 }
 
 const totals = (results: (MatchResult | MatchError)[]) => results.map((r) => (r.ok ? r.total : r.error));
@@ -156,6 +158,52 @@ describe('MatchClient', () => {
     expect(t.workers).toHaveLength(2);
     t.workers[1].answer();
     expect(totals(t.results)).toEqual([3, 3]);
+  });
+
+  it('tells which request each answer belongs to', () => {
+    const t = setup();
+    t.client.run(request('a'));
+    t.workers[0].answer();
+    t.client.runNow(request('aa'));
+    expect(t.answered).toEqual(['a', 'aa']);
+  });
+
+  it('runNow stops the request in flight, so its timeout cannot overwrite the result', () => {
+    // Picking a fast example while the backtracking demo still runs used to show "Stopped: too slow" 1.5 s later.
+    const t = setup();
+    t.client.run(request('slow'));
+    vi.advanceTimersByTime(500);
+    t.client.runNow(request('a'));
+    expect(t.workers[0].terminated).toBe(true);
+    expect(totals(t.results)).toEqual([3]);
+    vi.advanceTimersByTime(5000);
+    t.workers[0].answer(t.workers[0].sent[0]);
+    expect(t.events).toEqual(['start', 'result']);
+  });
+
+  it('reports a fresh worker that fails before its first answer once any worker has answered', () => {
+    const t = setup();
+    t.client.run(request('a'));
+    t.workers[0].answer();
+    t.client.run(request('slow'));
+    vi.advanceTimersByTime(1500);
+    t.client.run(request('b'));
+    t.workers[1].fail('out of memory');
+    expect(t.client.local).toBe(false);
+    expect(t.crashes).toEqual(['out of memory']);
+    expect(t.runLocally).not.toHaveBeenCalled();
+  });
+
+  it('reports a later worker that fails before answering even when the first was stopped before answering', () => {
+    // Only the very first worker can prove that the script does not load; a runaway pattern must never move to the page.
+    const t = setup();
+    t.client.run(request('slow'));
+    vi.advanceTimersByTime(1500);
+    t.client.run(request('b'));
+    t.workers[1].fail('');
+    expect(t.client.local).toBe(false);
+    expect(t.events).toEqual(['start', 'timeout', 'start', 'crash']);
+    expect(t.runLocally).not.toHaveBeenCalled();
   });
 
   it('matches on the page when the worker script cannot load', () => {
