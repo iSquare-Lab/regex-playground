@@ -58,14 +58,16 @@ npm run preview    # serve dist/
   specification). It never throws: errors come back as values.
 - `src/worker-client.ts`: runs matches in the worker, one at a time, with the timeout and the recovery from a failed
   worker. `src/match.worker.ts` is the worker itself.
+- `src/plan.ts`: decides how the current state is answered (nothing typed, invalid, a fast example matched at once, or
+  the worker), and drops answers that belong to an older state.
 - `src/render.ts`: builds the HTML for the highlights, match list, explanation, status and messages (pure functions).
 - `src/highlight.ts`: splits the text into match and group segments for the highlight layer.
 - `src/share.ts`: URL hash format (base64url JSON).
 - `src/config.ts`: limits and timings (timeout, match limit, list sizes, delays).
 - `src/tabs.ts`, `src/toast.ts`, `src/theme.ts`: the results tabs, the copy toast and the theme toggle.
 - `tests/`: the tokenizer and explanations, matching and the match limit, replacement (checked against
-  `String.prototype.replace`), highlighting, sharing, the worker client (timeout, a failed worker, no worker) and the
-  rendered HTML.
+  `String.prototype.replace`), highlighting, sharing, the worker client (timeout, a failed worker, no worker, a fast
+  example replacing a slow one), the match plan and the rendered HTML.
 
 `icon.svg` is the one icon file: the listing icon, the favicon and the logo in the top bar all come from it.
 `docs/icon.png` is a 512 px rendering of it; `docs/` also holds the screenshots.
