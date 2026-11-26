@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { explain } from '../src/explain';
+import { tokenize } from '../src/tokenize';
 import { DEFAULT_PRESET, PRESETS } from '../src/presets';
 
-const kinds = (pattern: string, flags = '') => explain(pattern, flags).tokens.map((t) => `${t.kind}:${t.text}`);
-const describe1 = (pattern: string, flags = '') => explain(pattern, flags).tokens.map((t) => t.description);
+const kinds = (pattern: string, flags = '') => tokenize(pattern, flags).tokens.map((t) => `${t.kind}:${t.text}`);
+const describe1 = (pattern: string, flags = '') => tokenize(pattern, flags).tokens.map((t) => t.description);
 
-describe('explain: tokens', () => {
+describe('tokenize', () => {
   it('splits the ISO date pattern into meaningful tokens with group numbers and names', () => {
-    const { tokens, groups } = explain(DEFAULT_PRESET.pattern, 'g');
+    const { tokens, groups } = tokenize(DEFAULT_PRESET.pattern, 'g');
     expect(groups).toEqual([
       { number: 1, name: 'year' },
       { number: 2, name: 'month' },
@@ -24,7 +24,7 @@ describe('explain: tokens', () => {
 
   it('covers every preset pattern completely', () => {
     for (const preset of PRESETS) {
-      const { tokens } = explain(preset.pattern, preset.flags);
+      const { tokens } = tokenize(preset.pattern, preset.flags);
       expect(tokens.map((t) => t.text).join('')).toBe(preset.pattern);
       tokens.forEach((t, i) => i > 0 && expect(t.start).toBe(tokens[i - 1].end));
     }
@@ -57,7 +57,7 @@ describe('explain: tokens', () => {
   });
 
   it('describes groups, lookarounds, alternation and backreferences', () => {
-    const tokens = explain('(?:x|y)(?=z)(?<!w)(a)\\1\\k<n>(?<n>b)').tokens;
+    const tokens = tokenize('(?:x|y)(?=z)(?<!w)(a)\\1\\k<n>(?<n>b)').tokens;
     expect(tokens.map((t) => t.kind)).toEqual([
       'group-open',
       'literal',
@@ -101,7 +101,44 @@ describe('explain: tokens', () => {
   });
 
   it('nests depth inside groups', () => {
-    const depths = explain('(a(b)c)').tokens.map((t) => t.depth);
+    const depths = tokenize('(a(b)c)').tokens.map((t) => t.depth);
     expect(depths).toEqual([0, 1, 1, 2, 1, 1, 0]);
+  });
+});
+
+describe('tokenize: parts it cannot read', () => {
+  it('marks an unfinished group name instead of inventing an empty-named group', () => {
+    // Typing (?<x used to read as 'Start capturing group #1, named ""' followed by 'Match the character x'.
+    const { tokens, groups } = tokenize('(?<x');
+    expect(tokens.map((t) => `${t.kind}:${t.text}`)).toEqual(['invalid:(?<x']);
+    expect(tokens[0].description).toMatch(/^An unfinished group name/);
+    expect(groups).toEqual([]);
+    expect(kinds('(?<>a)')[0]).toBe('invalid:(?<>');
+    expect(kinds('(?<x)a')).toEqual(['invalid:(?<x', 'group-close:)', 'literal:a']);
+    // Later groups keep the numbers the engine gives them.
+    expect(tokenize('(?<x(a)').groups).toEqual([{ number: 1 }]);
+  });
+
+  it('marks unclosed sets, stray parentheses, a trailing backslash and unknown group syntax', () => {
+    expect(kinds('[ab')).toEqual(['invalid:[ab']);
+    expect(describe1('[ab')).toEqual(['An unclosed character set: add ] to close it']);
+    expect(kinds('a)')).toEqual(['literal:a', 'invalid:)']);
+    expect(kinds('a\\')).toEqual(['literal:a', 'invalid:\\']);
+    expect(kinds('(?x)')[0]).toBe('invalid:(?');
+  });
+
+  it('marks quantifiers with nothing to repeat, as the engine rejects them', () => {
+    for (const pattern of ['*a', '(+)', 'a|?', 'a**', '^*', '\\b+', '{2}']) {
+      expect(() => new RegExp(pattern)).toThrow();
+      expect(tokenize(pattern).tokens.some((t) => t.kind === 'invalid')).toBe(true);
+    }
+    expect(kinds('a+?')).toEqual(['literal:a', 'quantifier:+?']);
+    expect(kinds('(a)*')).toEqual(['group-open:(', 'literal:a', 'group-close:)', 'quantifier:*']);
+  });
+
+  it('finds nothing to mark in valid patterns', () => {
+    for (const preset of PRESETS) {
+      expect(tokenize(preset.pattern, preset.flags).tokens.filter((t) => t.kind === 'invalid')).toEqual([]);
+    }
   });
 });
