@@ -1,8 +1,10 @@
 # Regex Playground
 
+![Regex Playground in the dark theme: an ISO date pattern with every match and named group highlighted in the text, and the list of matches with their groups](docs/screenshot-dark.png)
+
 Regex Playground is a fast, friendly place to write and test JavaScript regular expressions.
 
-Screenshots: [dark](docs/screenshot-dark.png) and [light](docs/screenshot-light.png).
+Screenshots: [dark](docs/screenshot-dark.png) and [light, with the Explain tab](docs/screenshot-light.png).
 
 - **Live highlighting**: every match in the test text is highlighted as you type, and each capturing group is
   underlined in its own colour (innermost group wins when groups nest). Zero-length matches show as a thin marker.
@@ -66,6 +68,7 @@ npm run preview    # serve dist/
   rendered HTML.
 
 `icon.svg` is the one icon file: the listing icon, the favicon and the logo in the top bar all come from it.
+`docs/icon.png` is a 512 px rendering of it; `docs/` also holds the screenshots.
 
 ## Sources and licences
 
